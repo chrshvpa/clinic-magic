@@ -8,7 +8,7 @@ import { doctors, getDirection, priceHint, type DirectionId } from '@/data/clini
 import { nearestFree, nearestLabel } from '@/lib/schedule';
 import { initials } from '@/components/BookingDialog';
 import { cn } from '@/lib/utils';
-import type { BodyMesh, BodyScene, Stop } from './body/BodyScene';
+import type { BodyScene, Stop } from './body/BodyScene';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -20,45 +20,45 @@ interface Area {
   stop: Stop;
 }
 
-const INTRO: Stop = { target: [0, 0.92, 0], dist: 3.5, az: 0.0, el: 0.04, glow: { brain: 0.22, spine: 0.1, ent: 0.2, lungs: 0.18, heart: 0.35, belly: 0.18, pelvis: 0.2 } };
+const INTRO: Stop = { target: [0, 0.92, 0.05], dist: 3.5, az: 0.0, el: 0.04, glow: { brain: 0.22, spine: 0.1, ent: 0.2, lungs: 0.18, heart: 0.35, belly: 0.18, pelvis: 0.2 } };
 
 const AREAS: Area[] = [
   {
     label: 'Голова и спина',
     direction: 'neurology',
     text: 'Частые головные боли, боль в шее и спине, онемение рук, плохой сон.',
-    stop: { target: [0, 1.5, 0], dist: 1.6, az: -0.6, el: 0.12, glow: { brain: 1, spine: 1 }, ring: { y: 1.69, r: 0.135 } },
+    stop: { target: [0, 1.42, 0.05], dist: 1.55, az: -0.6, el: 0.12, glow: { brain: 1, spine: 1 }, ring: { y: 1.64, r: 0.125 } },
   },
   {
     label: 'Ухо, горло, нос',
     direction: 'ent',
     text: 'Боль в горле и ухе, заложенный нос, храп. Принимаем взрослых и детей с трёх лет.',
-    stop: { target: [0, 1.6, 0], dist: 0.85, az: 0.95, el: 0.14, glow: { ent: 1 }, ring: { y: 1.56, r: 0.085 } },
+    stop: { target: [0, 1.53, 0.05], dist: 0.85, az: 0.95, el: 0.14, glow: { ent: 1 }, ring: { y: 1.45, r: 0.075 } },
   },
   {
     label: 'Кашель и температура',
     direction: 'therapy',
     text: 'Простуда, кашель, давление, больничный и справки. Не знаете, к кому идти, — начните с терапевта.',
-    stop: { target: [0, 1.3, 0], dist: 1.3, az: -0.3, el: 0.16, glow: { lungs: 1 }, ring: { y: 1.32, r: 0.215 } },
+    stop: { target: [0, 1.27, 0.05], dist: 1.55, az: -0.3, el: 0.16, glow: { lungs: 1 }, ring: { y: 1.27, r: 0.21 } },
   },
   {
     label: 'Сердце и давление',
     direction: 'cardiology',
     text: 'Боль и тяжесть в груди при нагрузке, перебои в сердце, подбор таблеток от давления.',
     warn: 'Сильная боль в груди прямо сейчас — звоните 103.',
-    stop: { target: [0.02, 1.3, 0.02], dist: 0.85, az: 0.32, el: 0.14, glow: { heart: 1, lungs: 0.12 }, ring: { y: 1.3, r: 0.205 } },
+    stop: { target: [0.024, 1.265, 0.05], dist: 0.85, az: 0.32, el: 0.14, glow: { heart: 1, lungs: 0.12 }, ring: { y: 1.265, r: 0.2 } },
   },
   {
     label: 'Живот',
     direction: 'ultrasound',
     text: 'Боль и тяжесть в животе. Начнём с УЗИ брюшной полости — заключение сразу после исследования.',
-    stop: { target: [0, 1.08, 0], dist: 1.2, az: -0.32, el: 0.18, glow: { belly: 1 }, ring: { y: 1.1, r: 0.185 } },
+    stop: { target: [0, 1.04, 0.05], dist: 1.15, az: -0.32, el: 0.18, glow: { belly: 1 }, ring: { y: 1.06, r: 0.18 } },
   },
   {
     label: 'Женское здоровье',
     direction: 'gynecology',
     text: 'Ежегодный осмотр, планирование и ведение беременности с первого триместра.',
-    stop: { target: [0, 0.97, 0], dist: 1.15, az: 0.3, el: 0.18, glow: { pelvis: 1 }, ring: { y: 0.95, r: 0.2 } },
+    stop: { target: [0, 0.9, 0.05], dist: 1.0, az: 0.35, el: -0.12, glow: { pelvis: 1 }, ring: { y: 0.89, r: 0.19 } },
   },
   {
     label: 'Если болеет ребёнок',
@@ -71,19 +71,15 @@ const AREAS: Area[] = [
 const STOPS = [INTRO, ...AREAS.map((a) => a.stop)];
 const N = STOPS.length;
 
-function buildMesh(kind: 'adult' | 'child', res: number) {
-  return new Promise<BodyMesh>((resolve, reject) => {
-    const worker = new Worker(new URL('./body/body.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e) => {
-      resolve(e.data as BodyMesh);
-      worker.terminate();
-    };
-    worker.onerror = (e) => {
-      reject(e);
-      worker.terminate();
-    };
-    worker.postMessage({ kind, res });
-  });
+async function loadModels() {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    import('three/examples/jsm/loaders/GLTFLoader.js'),
+    import('three/examples/jsm/libs/meshopt_decoder.module.js'),
+  ]);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const base = import.meta.env.BASE_URL;
+  const [adult, child] = await Promise.all([loader.loadAsync(`${base}models/adult.glb`), loader.loadAsync(`${base}models/child.glb`)]);
+  return { adult: adult.scene, child: child.scene };
 }
 
 export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; onBook: (doctorId: string) => void }) {
@@ -136,11 +132,7 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
           setState('loading');
           try {
             const low = window.innerWidth < 768 || (navigator.hardwareConcurrency ?? 8) <= 4;
-            const [{ BodyScene }, adult, child] = await Promise.all([
-              import('./body/BodyScene'),
-              buildMesh('adult', low ? 76 : 104),
-              buildMesh('child', low ? 56 : 72),
-            ]);
+            const [{ BodyScene }, { adult, child }] = await Promise.all([import('./body/BodyScene'), loadModels()]);
             if (disposed || !canvasRef.current) return;
             const scene = new BodyScene(canvasRef.current, STOPS, adult, child, low);
             scene.setProgress(progressRef.current);
@@ -184,7 +176,7 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
 
         {state === 'loading' && (
           <p className="absolute top-1/2 right-[18%] flex items-center gap-2 text-white/60 max-md:top-1/4 max-md:right-1/2 max-md:translate-x-1/2">
-            <LoaderCircle size={18} className="animate-spin" aria-hidden /> Собираем модель…
+            <LoaderCircle size={18} className="animate-spin" aria-hidden /> Загружаем модель…
           </p>
         )}
 
