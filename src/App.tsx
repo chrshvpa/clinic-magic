@@ -1,13 +1,17 @@
-import { useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { Accessibility, Clock, FlaskConical, MapPin, Phone, ReceiptText } from 'lucide-react';
 import { Header, Logo } from '@/components/Header';
 import { BookingWidget } from '@/components/BookingWidget';
+import { BookingDialog, type DialogState } from '@/components/BookingDialog';
+import { DirectionsScroll, priceHint } from '@/components/DirectionsScroll';
+import { Doctors } from '@/components/Doctors';
+import { FirstVisit } from '@/components/FirstVisit';
 import { Accordion } from '@/components/ui/accordion';
 import {
   clinic,
   directions,
   doctors,
-  experience,
   formatPrice,
   getDirection,
   services,
@@ -19,6 +23,10 @@ import { cn } from '@/lib/utils';
 export default function App() {
   const [doctorId, setDoctorId] = useState(doctors[0].id);
   const [booked, setBooked] = useState<Set<string>>(() => new Set());
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const reduced = useReducedMotion();
+  const onBooked = useCallback((k: string) => setBooked((s) => new Set(s).add(k)), []);
+  const closeDialog = useCallback(() => setDialog(null), []);
 
   const goToBooking = useCallback((id?: string) => {
     if (id) setDoctorId(id);
@@ -29,7 +37,8 @@ export default function App() {
   }, []);
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
+      <LayoutGroup>
       <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Перейти к содержимому
       </a>
@@ -39,16 +48,24 @@ export default function App() {
       <Header onBook={() => goToBooking()} />
 
       <main id="main">
-        <Hero doctorId={doctorId} setDoctorId={setDoctorId} booked={booked} onBooked={(k) => setBooked((s) => new Set(s).add(k))} />
-        <Directions onPick={(dir) => goToBooking(doctors.find((d) => d.direction === dir)!.id)} />
-        <Doctors booked={booked} onBook={goToBooking} />
+        <Hero doctorId={doctorId} setDoctorId={setDoctorId} booked={booked} onBooked={onBooked} />
+        {reduced ? (
+          <Directions onPick={(dir) => setDialog({ doctorId: doctors.find((d) => d.direction === dir)!.id, morph: false })} />
+        ) : (
+          <DirectionsScroll onPick={(dir) => setDialog({ doctorId: doctors.find((d) => d.direction === dir)!.id, morph: false })} />
+        )}
+        <Doctors booked={booked} openId={dialog?.morph ? dialog.doctorId : null} onOpen={(id) => setDialog({ doctorId: id, morph: true })} />
         <FirstVisit />
         <Prices />
         <Faq />
         <Contacts />
       </main>
       <Footer />
-    </>
+      <AnimatePresence>
+        {dialog && <BookingDialog key="dialog" state={dialog} onClose={closeDialog} booked={booked} onBooked={onBooked} />}
+      </AnimatePresence>
+      </LayoutGroup>
+    </MotionConfig>
   );
 }
 
@@ -74,22 +91,38 @@ function Hero(props: {
     <section id="top">
       <div className="container-page grid items-start gap-x-14 gap-y-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:grid-rows-[auto_1fr] lg:py-20">
         <div className="lg:pt-6">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-free-soft px-3 py-1 text-sm font-medium text-free" aria-live="polite">
+          <motion.p
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
+            className="mb-4 inline-flex items-center gap-2 rounded-full bg-free-soft px-3 py-1 text-sm font-medium text-free"
+            aria-live="polite"
+          >
             <span className="size-2 rounded-full bg-free" aria-hidden />
             {soonest ? `Ближайшее свободное время — ${nearestLabel(soonest.date, soonest.time)}` : 'Запись по телефону'}
-          </p>
+          </motion.p>
           <h1 className="text-[2.5rem] leading-[1.05] font-bold tracking-[-0.02em] sm:text-[3.25rem] lg:text-[3.75rem]">
-            Врачи для всей семьи в одном доме на Примерной
+            <RevealWords text={'Врачи для всей семьи в одном доме на Примерной'} />
           </h1>
-          <p className="mt-5 max-w-[34rem] text-lg text-muted">
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.55, duration: 0.6, ease: [0.23, 1, 0.32, 1] }}
+            className="mt-5 max-w-[34rem] text-lg text-muted"
+          >
             Терапевт, педиатр, кардиолог и ещё пять специалистов. Выберите врача и свободное время — запись занимает минуту,
             перезванивать не нужно.
-          </p>
+          </motion.p>
         </div>
-        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <BookingWidget doctorId={props.doctorId} onDoctorChange={props.setDoctorId} booked={props.booked} onBooked={props.onBooked} />
-        </div>
-        <div>
+        <motion.div
+          initial={{ opacity: 0, y: 36, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ delay: 0.3, type: 'spring', stiffness: 120, damping: 20 }}
+          className="lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        >
+          <BookingWidget anchorId="zapis" doctorId={props.doctorId} onDoctorChange={props.setDoctorId} booked={props.booked} onBooked={props.onBooked} />
+        </motion.div>
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8, duration: 0.6 }}>
           <ul className="grid max-w-[36rem] gap-x-6 gap-y-4 sm:grid-cols-2">
             {facts.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-start gap-3">
@@ -106,9 +139,36 @@ function Hero(props: {
               <Clock size={16} aria-hidden /> Пн–пт 8–20, сб 9–16
             </span>
           </p>
-        </div>
+        </motion.div>
       </div>
     </section>
+  );
+}
+
+/** Заголовок выезжает по словам из-под маски; скринридер читает фразу целиком */
+function RevealWords({ text }: { text: string }) {
+  const words = text.split(' ');
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {words.map((w, i) => (
+          <Fragment key={i}>
+            <span className="-my-[0.12em] inline-block overflow-hidden py-[0.12em] align-bottom">
+              <motion.span
+                className="inline-block"
+                initial={{ y: '115%', rotate: 4 }}
+                animate={{ y: 0, rotate: 0 }}
+                transition={{ delay: 0.08 + i * 0.07, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              >
+                {w}
+              </motion.span>
+            </span>
+            {i < words.length - 1 && ' '}
+          </Fragment>
+        ))}
+      </span>
+    </>
   );
 }
 
@@ -124,14 +184,6 @@ function SectionHead({ id, title, lead }: { id: string; title: string; lead?: st
     </div>
   );
 }
-
-/** «Приём от …», а если приёмов в прайсе нет (УЗИ) — «от …» по всем услугам */
-const priceHint = (dir: DirectionId) => {
-  const list = services.filter((s) => s.direction === dir);
-  const visits = list.filter((s) => s.name.includes('первичный'));
-  const pool = visits.length ? visits : list;
-  return `${visits.length ? 'приём от' : 'от'} ${formatPrice(Math.min(...pool.map((s) => s.price)))}`;
-};
 
 /* ——— Направления ——— */
 
@@ -159,82 +211,6 @@ function Directions({ onPick }: { onPick: (dir: DirectionId) => void }) {
             </li>
           ))}
         </ul>
-      </div>
-    </section>
-  );
-}
-
-/* ——— Врачи ——— */
-
-function Doctors({ booked, onBook }: { booked: ReadonlySet<string>; onBook: (id: string) => void }) {
-  const now = useMemo(() => new Date(), []);
-  return (
-    <section aria-labelledby="vrachi" className="py-16 sm:py-20">
-      <div className="container-page">
-        <SectionHead id="vrachi" title="Врачи" lead="Восемь врачей, у каждого — своё расписание. Ближайшее свободное время обновляется вместе с записью." />
-        <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
-          {doctors.map((d) => {
-            const next = nearestFree(d, booked, now);
-            const initials = d.name.split(' ').slice(0, 2).map((w) => w[0]).join('');
-            return (
-              <li key={d.id} className="flex flex-col rounded-2xl border border-line bg-surface p-5">
-                <div className="mb-3 flex items-center gap-3">
-                  <span aria-hidden className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary-soft font-display text-lg font-bold text-primary-strong">
-                    {initials}
-                  </span>
-                  <p className="text-[0.9375rem] leading-snug font-medium text-primary">
-                    {d.role}
-                    <br />
-                    <span className="font-normal text-muted">
-                      стаж {experience(d)}, приём {formatPrice(d.price)}
-                    </span>
-                  </p>
-                </div>
-                <h3 className="text-lg leading-snug font-semibold">{d.name}</h3>
-                <p className="mt-2 text-[0.9375rem] text-muted">{d.note}</p>
-                <p className="mt-3 flex items-start gap-2 text-[0.9375rem]">
-                  <span className={cn('mt-[0.55rem] size-2 shrink-0 rounded-full', next ? 'bg-free' : 'bg-edge')} aria-hidden />
-                  {next ? <span>Ближайшее: {nearestLabel(next.date, next.time, now)}</span> : <span className="text-muted">Нет окон на две недели</span>}
-                </p>
-                <div className="mt-auto pt-4">
-                  <button type="button" onClick={() => onBook(d.id)} className="btn-quiet w-full" aria-label={`Записаться к врачу: ${d.shortName}, ${d.role.toLowerCase()}`}>
-                    Записаться
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-/* ——— Первый визит: настоящая последовательность, поэтому нумерация ——— */
-
-function FirstVisit() {
-  const steps = [
-    { title: 'Выберите время', text: 'На сайте или по телефону. Накануне администратор позвонит и напомнит.' },
-    { title: 'Придите за 10 минут', text: 'Возьмите паспорт, для ребёнка — свидетельство о рождении. Если есть, захватите прошлые анализы.' },
-    { title: 'Уйдите с планом', text: 'Врач объяснит диагноз и лечение. Заключение и назначения придут на почту в тот же день.' },
-  ];
-  return (
-    <section aria-labelledby="vizit" className="bg-primary-strong py-16 text-white sm:py-20">
-      <div className="container-page">
-        <h2 id="vizit" className="mb-10 max-w-[40rem] text-[2rem] leading-tight font-bold tracking-[-0.015em] text-white sm:text-[2.5rem]">
-          Как пройдёт первый приём
-        </h2>
-        <ol className="grid gap-8 md:grid-cols-3 md:gap-10">
-          {steps.map((s, i) => (
-            <li key={s.title} className="border-t border-white/25 pt-5">
-              <span className="font-display text-4xl font-bold text-white/50 tabular-nums" aria-hidden>
-                {i + 1}
-              </span>
-              <h3 className="mt-2 text-xl font-semibold text-white">{s.title}</h3>
-              <p className="mt-2 text-white/85">{s.text}</p>
-            </li>
-          ))}
-        </ol>
       </div>
     </section>
   );

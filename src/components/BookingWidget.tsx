@@ -10,13 +10,16 @@ interface Props {
   onDoctorChange: (id: string) => void;
   booked: ReadonlySet<string>;
   onBooked: (key: string) => void;
+  /** Без собственной рамки и тени — для окна записи */
+  bare?: boolean;
+  anchorId?: string;
 }
 
 type Errors = Partial<Record<'name' | 'phone' | 'consent', string>>;
 
 const digits = (s: string) => s.replace(/\D/g, '');
 
-export function BookingWidget({ doctorId, onDoctorChange, booked, onBooked }: Props) {
+export function BookingWidget({ doctorId, onDoctorChange, booked, onBooked, bare = false, anchorId }: Props) {
   const id = useId();
   const reduced = useReducedMotion();
   const doctor = getDoctor(doctorId);
@@ -71,8 +74,12 @@ export function BookingWidget({ doctorId, onDoctorChange, booked, onBooked }: Pr
 
   return (
     <div
-      id="zapis"
-      className="scroll-mt-24 rounded-3xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,59,56,0.06),0_18px_40px_-24px_rgba(15,59,56,0.35)] sm:p-7"
+      id={anchorId}
+      className={
+        bare
+          ? ''
+          : 'scroll-mt-24 rounded-3xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,59,56,0.06),0_18px_40px_-24px_rgba(15,59,56,0.35)] sm:p-7'
+      }
     >
       <AnimatePresence mode="wait" initial={false}>
         {done ? (
@@ -108,7 +115,7 @@ export function BookingWidget({ doctorId, onDoctorChange, booked, onBooked }: Pr
           <motion.div key="form" initial={false} exit={{ opacity: 0 }}>
             <div className="mb-5 flex items-baseline justify-between gap-3">
               <h2 className="text-xl font-semibold sm:text-2xl">Запись к врачу</h2>
-              <span className="text-sm text-muted">два шага</span>
+              {!bare && <span className="text-sm text-muted">два шага</span>}
             </div>
 
             <label htmlFor={`${id}-doctor`} className="mb-1.5 block font-medium">
