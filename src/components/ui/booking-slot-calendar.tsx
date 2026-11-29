@@ -128,7 +128,7 @@ export const BookingSlotCalendar = forwardRef<HTMLDivElement, BookingSlotCalenda
                   className={cn(
                     'flex size-10 items-center justify-center rounded-full text-[0.9375rem] font-medium tabular-nums transition-colors duration-150',
                     past && 'text-edge/70',
-                    !past && active && 'bg-primary font-semibold text-white',
+                    !past && active && 'bg-primary font-semibold text-on-primary',
                     !past && !active && isToday && 'bg-primary-soft font-semibold text-primary-strong',
                     !past && !active && !isToday && 'text-ink group-hover:bg-primary-soft',
                     !past && !active && off && 'text-muted',
@@ -181,7 +181,7 @@ export const BookingSlotCalendar = forwardRef<HTMLDivElement, BookingSlotCalenda
                   className={cn(
                     'h-11 rounded-lg text-[0.9375rem] font-medium tabular-nums transition-colors duration-150',
                     slot.taken && 'cursor-not-allowed bg-page text-edge line-through',
-                    !slot.taken && active && 'bg-primary text-white',
+                    !slot.taken && active && 'bg-primary text-on-primary',
                     !slot.taken && !active && 'border border-line bg-surface text-ink hover:border-primary hover:bg-primary-soft',
                   )}
                 >

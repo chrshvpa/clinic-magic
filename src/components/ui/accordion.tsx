@@ -83,7 +83,7 @@ export function Accordion({ items, type = 'single', defaultOpen = NONE, headingL
   };
 
   return (
-    <div className={`divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface ${className}`}>
+    <div className={`divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface backdrop-blur-md ${className}`}>
       {items.map((item) => (
         <AccordionRow
           key={item.id}

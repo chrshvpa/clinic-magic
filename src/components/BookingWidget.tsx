@@ -78,7 +78,7 @@ export function BookingWidget({ doctorId, onDoctorChange, booked, onBooked, bare
       className={
         bare
           ? ''
-          : 'scroll-mt-24 rounded-3xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgba(15,59,56,0.06),0_18px_40px_-24px_rgba(15,59,56,0.35)] sm:p-7'
+          : 'scroll-mt-24 rounded-3xl border border-line bg-surface p-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl sm:p-7'
       }
     >
       <AnimatePresence mode="wait" initial={false}>

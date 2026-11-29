@@ -2,6 +2,7 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { Accessibility, Clock, FlaskConical, MapPin, Phone, ReceiptText } from 'lucide-react';
 import { Header, Logo } from '@/components/Header';
+import { Ambient } from '@/components/Ambient';
 import { BookingWidget } from '@/components/BookingWidget';
 import { BookingDialog, type DialogState } from '@/components/BookingDialog';
 import { BodyScroll } from '@/components/BodyScroll';
@@ -41,15 +42,16 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
-      <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
+      <a href="#main" className="sr-only z-50 rounded-lg bg-surface-solid px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Перейти к содержимому
       </a>
-      <div className="bg-ink text-center text-[0.8125rem] text-white/80">
+      <Ambient />
+      <div className="border-b border-line bg-black/30 text-center text-[0.8125rem] text-muted">
         <p className="container-page py-1.5">Демонстрационный сайт: клиника, врачи, адрес и цены вымышлены.</p>
       </div>
       <Header onBook={() => goToBooking()} />
 
-      <main id="main">
+      <main id="main" data-header="dark">
         <Hero doctorId={doctorId} setDoctorId={setDoctorId} booked={booked} onBooked={onBooked} />
         {reduced ? (
           <Directions onPick={(dir) => setDialog({ doctorId: doctors.find((d) => d.direction === dir)!.id, morph: false })} />
@@ -226,7 +228,7 @@ function Prices() {
   const chip = (active: boolean) =>
     cn(
       'min-h-11 rounded-full border px-4 text-[0.9375rem] font-medium transition-colors duration-150',
-      active ? 'border-primary bg-primary text-white' : 'border-line bg-surface text-ink hover:border-primary hover:text-primary',
+      active ? 'border-primary bg-primary text-on-primary' : 'border-line bg-surface text-ink hover:border-primary hover:text-primary',
     );
   return (
     <section aria-labelledby="ceny" className="border-t border-line bg-surface py-16 sm:py-20">
@@ -345,28 +347,51 @@ function Contacts() {
             </div>
           </dl>
         </div>
-        {/* Схематичная карта: декоративная, адрес продублирован текстом слева */}
-        <div aria-hidden className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-line bg-page">
+        {/* Схематичная карта-голограмма: декоративная, адрес продублирован текстом слева */}
+        <div aria-hidden className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-line bg-[#03100f] shadow-[inset_0_0_60px_rgba(45,212,191,0.08)]">
           <svg viewBox="0 0 400 300" className="absolute inset-0 size-full" preserveAspectRatio="xMidYMid slice">
-            <rect width="400" height="300" fill="#eaf3f1" />
-            <path d="M-20 210 C 90 180, 170 250, 420 170" stroke="#bfdbe0" strokeWidth="26" fill="none" />
-            <g stroke="#fff" strokeWidth="14" fill="none" strokeLinecap="round">
-              <path d="M0 90 H400" />
-              <path d="M120 0 V300" />
-              <path d="M290 0 V300" />
-              <path d="M0 40 L400 140" strokeWidth="9" />
+            <defs>
+              <pattern id="map-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                <path d="M20 0H0V20" fill="none" stroke="rgba(94,234,212,0.06)" strokeWidth="1" />
+              </pattern>
+              <filter id="map-glow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="b" />
+                <feMerge>
+                  <feMergeNode in="b" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <rect width="400" height="300" fill="url(#map-grid)" />
+            {/* река */}
+            <path d="M-20 210 C 90 180, 170 250, 420 170" stroke="rgba(14,116,144,0.35)" strokeWidth="26" fill="none" />
+            <path d="M-20 210 C 90 180, 170 250, 420 170" stroke="rgba(94,234,212,0.18)" strokeWidth="1" fill="none" strokeDasharray="3 6" />
+            {/* улицы */}
+            <g stroke="rgba(94,234,212,0.35)" strokeWidth="1.2" fill="none">
+              <path d="M0 83 H400 M0 97 H400" />
+              <path d="M113 0 V300 M127 0 V300" />
+              <path d="M283 0 V300 M297 0 V300" />
+              <path d="M0 36 L400 136 M0 45 L400 145" strokeOpacity="0.6" />
             </g>
-            <g fill="#d6e7e3">
-              <rect x="140" y="104" width="64" height="40" rx="6" />
-              <rect x="214" y="104" width="62" height="40" rx="6" />
-              <rect x="20" y="104" width="86" height="56" rx="6" />
-              <rect x="306" y="20" width="80" height="56" rx="6" />
-              <rect x="20" y="10" width="86" height="64" rx="6" />
+            {/* дома */}
+            <g fill="rgba(94,234,212,0.04)" stroke="rgba(94,234,212,0.28)" strokeWidth="1">
+              <rect x="140" y="104" width="64" height="40" rx="4" />
+              <rect x="20" y="104" width="86" height="56" rx="4" />
+              <rect x="306" y="20" width="80" height="56" rx="4" />
+              <rect x="20" y="10" width="86" height="64" rx="4" />
+              <rect x="306" y="104" width="80" height="44" rx="4" />
+              <rect x="140" y="160" width="60" height="30" rx="4" />
             </g>
-            <rect x="214" y="104" width="62" height="40" rx="6" fill="var(--color-primary)" />
-            <circle cx="245" cy="124" r="7" fill="#fff" />
+            {/* маршрут от остановки до входа */}
+            <circle cx="120" cy="250" r="4" fill="#99f6e4" />
+            <path className="map-route" d="M120 250 V104 Q120 90 134 90 H245 V112" fill="none" stroke="#5eead4" strokeWidth="2" strokeDasharray="5 6" strokeLinecap="round" filter="url(#map-glow)" />
+            {/* клиника */}
+            <rect x="214" y="104" width="62" height="40" rx="4" fill="rgba(94,234,212,0.22)" stroke="#5eead4" strokeWidth="1.5" filter="url(#map-glow)" />
+            <circle className="map-pulse" cx="245" cy="124" r="10" fill="none" stroke="#5eead4" strokeWidth="1.5" />
+            <circle cx="245" cy="124" r="5" fill="#ecfdf8" filter="url(#map-glow)" />
           </svg>
-          <span className="absolute top-[30%] left-[54%] rounded-full bg-surface px-3 py-1 text-sm font-semibold text-ink shadow-sm">Ольха</span>
+          <span className="absolute top-[24%] left-[54%] rounded-full bg-primary px-3 py-1 text-sm font-semibold text-on-primary shadow-[0_0_20px_rgba(94,234,212,0.6)]">Ольха</span>
+          <span className="absolute bottom-[12%] left-[33%] rounded-full border border-line bg-black/50 px-2.5 py-0.5 text-xs text-muted backdrop-blur">Остановка, 3 минуты</span>
         </div>
       </div>
     </section>
@@ -377,7 +402,7 @@ function Contacts() {
 
 function Footer() {
   return (
-    <footer data-header="dark" className="bg-ink py-12 text-white/80">
+    <footer data-header="dark" className="border-t border-line bg-black/35 py-12 text-white/80">
       <div className="container-page grid gap-8 md:grid-cols-[1fr_auto]">
         <div>
           <Logo inverted />

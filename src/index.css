@@ -8,18 +8,22 @@
   - Figtree не поддерживает кириллицу, поэтому заголовки набраны Onest.
 */
 @theme {
-  --color-page: #f3f8f7;
-  --color-surface: #ffffff;
-  --color-ink: #0f3b38;
-  --color-muted: #4a5e5c;
-  --color-line: #d5e5e2;
-  --color-edge: #738f8c; /* рамки полей: ≥ 3:1 к белому */
-  --color-primary: #0e7490;
-  --color-primary-strong: #155e75;
-  --color-primary-soft: #e3f3f6;
-  --color-free: #15803d;
-  --color-free-soft: #dcfce7;
-  --color-danger: #b91c1c;
+  /* Тёмная «голограммная» тема: фон как у сцены с телом, стеклянные карточки, мятный акцент */
+  --color-page: #041514;
+  --color-surface: rgb(16 52 49 / 0.55); /* матовое стекло поверх фона */
+  --color-surface-solid: #0a2523; /* там, где стекло не годится: модальное окно */
+  --color-ink: #ecfdf8;
+  --color-muted: #9fbfba; /* 9:1 к фону */
+  --color-line: rgb(153 246 228 / 0.13);
+  --color-edge: #4f857e; /* рамки полей: ≥ 3:1 к фону */
+  --color-primary: #5eead4;
+  --color-primary-strong: #99f6e4;
+  --color-primary-soft: rgb(94 234 212 / 0.12);
+  --color-on-primary: #042f2e; /* текст на мятной кнопке */
+  --color-brand: #0e7490; /* квадрат логотипа */
+  --color-free: #4ade80;
+  --color-free-soft: rgb(74 222 128 / 0.14);
+  --color-danger: #fca5a5;
 
   --font-sans: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Onest Variable", "Noto Sans", system-ui, sans-serif;
@@ -57,7 +61,8 @@
     cursor: pointer;
   }
   ::selection {
-    background: var(--color-primary-soft);
+    background: var(--color-page);
+    color-scheme: dark;
   }
 }
 
@@ -69,10 +74,10 @@
   @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-colors duration-200;
 }
 @utility btn-primary {
-  @apply btn bg-primary text-white hover:bg-primary-strong;
+  @apply btn bg-primary text-on-primary shadow-[0_0_24px_-6px_rgba(94,234,212,0.6)] hover:bg-primary-strong;
 }
 @utility btn-quiet {
-  @apply btn border border-edge bg-surface text-ink hover:border-primary hover:text-primary;
+  @apply btn border border-edge bg-white/[0.03] text-ink hover:border-primary hover:text-primary;
 }
 
 @utility field {
@@ -83,6 +88,29 @@
   &[aria-invalid="true"] {
     @apply border-2 border-danger;
   }
+}
+
+/* карта: маршрут «бежит», вокруг клиники расходятся кольца */
+@keyframes map-route {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+@keyframes map-pulse {
+  from {
+    r: 6px;
+    opacity: 1;
+  }
+  to {
+    r: 26px;
+    opacity: 0;
+  }
+}
+.map-route {
+  animation: map-route 1s linear infinite;
+}
+.map-pulse {
+  animation: map-pulse 2.2s ease-out infinite;
 }
 
 /* Lenis сам ведёт прокрутку — нативное сглаживание ему мешает */

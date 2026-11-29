@@ -137,7 +137,7 @@ export function Doctors({
                   aria-label={`${d.name}, ${d.role.toLowerCase()}. Открыть расписание и записаться`}
                   whileHover={{ y: -4 }}
                   whileTap={{ scale: 0.98 }}
-                  className="group block h-full w-full border border-line bg-surface text-left shadow-[0_1px_2px_rgba(15,59,56,0.04)] transition-shadow duration-300 hover:shadow-[0_18px_40px_-22px_rgba(15,59,56,0.45)]"
+                  className="group block h-full w-full border border-line bg-surface text-left backdrop-blur-md shadow-[0_1px_2px_rgba(15,59,56,0.04)] transition-shadow duration-300 hover:shadow-[0_18px_40px_-22px_rgba(15,59,56,0.45)]"
                 >
                   <Card d={d} next={nearestFree(d, booked, now)} now={now} animated />
                 </motion.button>
@@ -187,7 +187,7 @@ function Card({
         {next ? <span>Ближайшее: {nearestLabel(next.date, next.time, now)}</span> : <span className="text-muted">Нет окон на две недели</span>}
       </p>
       <span className="mt-auto pt-4">
-        <span className="btn-quiet w-full group-hover:border-primary group-hover:bg-primary group-hover:text-white">Записаться</span>
+        <span className="btn-quiet w-full group-hover:border-primary group-hover:bg-primary group-hover:text-on-primary">Записаться</span>
       </span>
     </div>
   );

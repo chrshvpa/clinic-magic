@@ -16,9 +16,9 @@ export function Logo({ inverted = false }: { inverted?: boolean }) {
   return (
     <a href="#top" className={`flex items-center gap-2.5 rounded-lg no-underline transition-colors duration-500 ${inverted ? 'text-white' : 'text-ink'}`} aria-label={`${clinic.fullName}, наверх`}>
       <svg viewBox="0 0 32 32" className="size-9 shrink-0" aria-hidden>
-        <rect width="32" height="32" rx="9" fill="var(--color-primary)" />
+        <rect width="32" height="32" rx="9" fill="var(--color-brand)" />
         <path d="M16 6c5 4 7 8 7 12a7 7 0 0 1-14 0c0-4 2-8 7-12Z" fill="#fff" />
-        <path d="M16 11v15M16 17l3-2.5M16 21l-3-2.5" stroke="var(--color-primary)" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M16 11v15M16 17l3-2.5M16 21l-3-2.5" stroke="var(--color-brand)" strokeWidth="1.8" strokeLinecap="round" />
       </svg>
       <span className="leading-tight">
         <span className="block font-display text-lg font-bold">Ольха</span>
@@ -28,9 +28,6 @@ export function Logo({ inverted = false }: { inverted?: boolean }) {
   );
 }
 
-/** Тёмные разделы помечены data-header="dark": над ними шапка тоже темнеет */
-const DARK = '[data-header="dark"]';
-
 /**
  * Плавающая стеклянная шапка: прячется при прокрутке вниз, возвращается при прокрутке вверх,
  * подсвечивает текущий раздел и показывает, сколько страницы прочитано.
@@ -38,7 +35,8 @@ const DARK = '[data-header="dark"]';
 export function Header({ onBook }: { onBook: () => void }) {
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [dark, setDark] = useState(false);
+  // весь сайт в тёмной «голограммной» теме; светлый вариант стилей оставлен на случай возврата
+  const dark = true;
   const [active, setActive] = useState<string | null>(null);
   const pillRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLSpanElement>(null);
@@ -64,16 +62,6 @@ export function Header({ onBook }: { onBook: () => void }) {
         setHidden(y > lastY && y > 240);
         lastY = y;
       }
-
-      // какой фон под шапкой
-      const pill = pillRef.current?.getBoundingClientRect();
-      const probe = pill ? pill.top + pill.height / 2 : 40;
-      let isDark = false;
-      for (const el of document.querySelectorAll(DARK)) {
-        const r = el.getBoundingClientRect();
-        if (r.top <= probe && r.bottom >= probe) isDark = true;
-      }
-      setDark(isDark);
 
       // текущий раздел — последний, чей верх выше трети экрана
       let current: string | null = null;

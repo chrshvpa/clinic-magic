@@ -48,7 +48,7 @@ export function FirstVisit() {
   }, []);
 
   return (
-    <section ref={root} aria-labelledby="vizit" data-header="dark" className="relative overflow-hidden bg-primary-strong py-16 text-white sm:py-24">
+    <section ref={root} aria-labelledby="vizit" data-header="dark" className="relative overflow-hidden border-y border-line bg-[radial-gradient(ellipse_at_50%_0%,rgba(45,212,191,0.14),transparent_70%)] bg-black/20 py-16 text-white sm:py-24">
       <div className="container-page">
         <h2 id="vizit" className="max-w-[40rem] text-[2rem] leading-tight font-bold tracking-[-0.015em] text-white sm:text-[2.5rem]">
           Как пройдёт первый приём

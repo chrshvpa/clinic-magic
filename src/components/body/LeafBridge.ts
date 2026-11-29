@@ -161,7 +161,7 @@ export class LeafBridge {
         uDpr: { value: 1 },
         uFade: { value: 1 },
         uMouse: { value: [-9999, -9999] },
-        uLeafColor: { value: new Color('#0e7490') },
+        uLeafColor: { value: new Color('#5eead4') },
         uLeafAlpha: { value: 0.55 },
       },
       vertexShader: VERT,

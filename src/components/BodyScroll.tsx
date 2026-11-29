@@ -150,10 +150,10 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
       if (window.innerWidth >= 1024 && card) {
         // крупный лист за карточкой записи: выглядывает между колонками, сверху и снизу
         const r = card.getBoundingClientRect();
-        bridge.setLeaf({ cx: r.left - r.width * 0.04, cy: r.top + sy + r.height * 0.5, size: r.height * 1.2, rot: 0.32, alpha: 0.6 });
+        bridge.setLeaf({ cx: r.left - r.width * 0.04, cy: r.top + sy + r.height * 0.5, size: r.height * 1.2, rot: 0.32, alpha: 0.85 });
       } else if (h1) {
         const r = h1.getBoundingClientRect();
-        bridge.setLeaf({ cx: window.innerWidth * 0.8, cy: r.top + sy + r.height * 0.45, size: Math.min(340, window.innerWidth * 0.85), rot: 0.4, alpha: 0.32 });
+        bridge.setLeaf({ cx: window.innerWidth * 0.8, cy: r.top + sy + r.height * 0.45, size: Math.min(340, window.innerWidth * 0.85), rot: 0.4, alpha: 0.45 });
       }
     };
     const layoutBody = () => {
@@ -271,7 +271,7 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
 
         {hover && hover.stop !== stop && (
           <span
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[140%] rounded-full bg-white px-3 py-1 text-sm font-semibold whitespace-nowrap text-ink shadow-lg"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[140%] rounded-full bg-white px-3 py-1 text-sm font-semibold whitespace-nowrap text-on-primary shadow-lg"
             style={{ left: hover.x, top: hover.y }}
           >
             {hover.stop === 0 ? 'Обзор' : AREAS[hover.stop - 1].label}
@@ -395,7 +395,7 @@ function AreaDetails({
                   <span className="block font-semibold text-white">{d.shortName}</span>
                   <span className="block text-sm text-white/60">{next ? `Ближайшее: ${nearestLabel(next.date, next.time, now)}` : 'Нет окон на две недели'}</span>
                 </span>
-                <span className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-ink transition-colors group-hover:bg-[#ccfbf1]">Записаться</span>
+                <span className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-on-primary transition-colors group-hover:bg-[#ccfbf1]">Записаться</span>
               </button>
             </li>
           );

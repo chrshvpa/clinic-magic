@@ -103,13 +103,13 @@ export function BookingDialog({
         transition={SPRING}
         style={{ borderRadius: 28 }}
         data-lenis-prevent
-        className="relative grid max-h-[94svh] w-full max-w-4xl overflow-y-auto overscroll-contain bg-surface shadow-[0_30px_80px_-20px_rgba(6,34,32,0.55)] max-sm:rounded-b-none md:grid-cols-[17rem_minmax(0,1fr)]"
+        className="relative grid max-h-[94svh] w-full max-w-4xl overflow-y-auto overscroll-contain bg-surface-solid ring-1 ring-line shadow-[0_30px_80px_-20px_rgba(6,34,32,0.55)] max-sm:rounded-b-none md:grid-cols-[17rem_minmax(0,1fr)]"
       >
         <motion.aside
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.12, duration: 0.3 }}
-          className="bg-[linear-gradient(165deg,var(--color-primary-soft),#d3ecef)] p-6 md:p-7"
+          className="border-line bg-[radial-gradient(120%_80%_at_0%_0%,rgba(45,212,191,0.22),transparent_60%),linear-gradient(165deg,rgba(94,234,212,0.08),rgba(4,21,20,0.4))] p-6 max-md:border-b md:border-r md:p-7"
         >
           <motion.span
             layoutId={morphId ? `avatar-${morphId}` : undefined}
