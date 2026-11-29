@@ -129,6 +129,14 @@ export const getDoctor = (id: string) => doctors.find((d) => d.id === id)!;
 
 export const formatPrice = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
 
+/** «Приём от …», а если приёмов в прайсе нет (УЗИ) — «от …» по всем услугам */
+export const priceHint = (dir: DirectionId) => {
+  const list = services.filter((s) => s.direction === dir);
+  const visits = list.filter((s) => s.name.includes('первичный'));
+  const pool = visits.length ? visits : list;
+  return `${visits.length ? 'приём от' : 'от'} ${formatPrice(Math.min(...pool.map((s) => s.price)))}`;
+};
+
 export const yearsWord = (n: number) => {
   const a = n % 10;
   const b = n % 100;

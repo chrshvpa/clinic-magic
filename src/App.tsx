@@ -4,7 +4,7 @@ import { Accessibility, Clock, FlaskConical, MapPin, Phone, ReceiptText } from '
 import { Header, Logo } from '@/components/Header';
 import { BookingWidget } from '@/components/BookingWidget';
 import { BookingDialog, type DialogState } from '@/components/BookingDialog';
-import { DirectionsScroll, priceHint } from '@/components/DirectionsScroll';
+import { BodyScroll } from '@/components/BodyScroll';
 import { Doctors } from '@/components/Doctors';
 import { FirstVisit } from '@/components/FirstVisit';
 import { Accordion } from '@/components/ui/accordion';
@@ -14,6 +14,7 @@ import {
   doctors,
   formatPrice,
   getDirection,
+  priceHint,
   services,
   type DirectionId,
 } from '@/data/clinic';
@@ -52,7 +53,7 @@ export default function App() {
         {reduced ? (
           <Directions onPick={(dir) => setDialog({ doctorId: doctors.find((d) => d.direction === dir)!.id, morph: false })} />
         ) : (
-          <DirectionsScroll onPick={(dir) => setDialog({ doctorId: doctors.find((d) => d.direction === dir)!.id, morph: false })} />
+          <BodyScroll booked={booked} onBook={(id) => setDialog({ doctorId: id, morph: false })} />
         )}
         <Doctors booked={booked} openId={dialog?.morph ? dialog.doctorId : null} onOpen={(id) => setDialog({ doctorId: id, morph: true })} />
         <FirstVisit />
