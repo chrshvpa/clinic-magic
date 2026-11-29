@@ -1,17 +1,19 @@
-// Стеклянное тело со светящимися органами. Камера перелетает между «остановками» по скроллу.
+// Голограмма тела: облако точек и рентгеновский контур, по телу бежит луч сканера.
+// Камера перелетает между «остановками» по скроллу, орган в фокусе разгорается.
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
   CanvasTexture,
   CircleGeometry,
   Color,
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
   PerspectiveCamera,
   PlaneGeometry,
-  PMREMGenerator,
+  Points,
   Raycaster,
   Scene,
   ShaderMaterial,
@@ -20,15 +22,14 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
-  FrontSide,
   type Object3D,
 } from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { collectOrgans, findMesh, organMaterial, type OrganGroup, type OrganId } from './organs';
+import { extractParts, type OrganId } from './organs';
+import { createShared, holoPoints, holoShell, type Shared } from './hologram';
 
 export interface Stop {
   target: [number, number, number];
@@ -45,6 +46,14 @@ const BODY_Y = -0.9; // ступни ниже центра сцены
 
 /** Какая остановка открывается по клику на орган */
 const ORGAN_STOP: Record<OrganId, number> = { brain: 1, spine: 1, ent: 2, lungs: 3, heart: 4, belly: 5, pelvis: 6 };
+
+interface OrganVisual {
+  organ: OrganId;
+  points: { value: number };
+  shell: { value: number };
+  pulse: { value: number };
+  kind?: 'beat' | 'breath';
+}
 
 function radialTexture(inner: string, outer: string) {
   const c = document.createElement('canvas');
@@ -70,9 +79,13 @@ export class BodyScene {
   private root = new Group();
   private adult = new Group();
   private child = new Group();
-  private organs: OrganGroup[];
+  private shared: Shared = createShared();
+  private organs: OrganVisual[] = [];
+  private bodyFx: { points: { value: number }; shell: { value: number } }[] = [];
+  private childHeart?: OrganVisual;
   private ring: Mesh;
   private hitProxies: Mesh[] = [];
+  private pickMeshes: Mesh[] = [];
   private raycaster = new Raycaster();
   private pointerNdc = new Vector2(9, 9);
   private pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -84,93 +97,50 @@ export class BodyScene {
   private running = false;
   private last = performance.now();
   private start = performance.now();
+  private assembleStart = -1;
   private wide = true;
   private hovered: number | null = null;
-  private morphs: { mesh: Mesh; index: number; kind: 'beat' | 'breath' }[] = [];
-  private organMeshes: Mesh[] = [];
   onHover?: (stop: number | null, x: number, y: number) => void;
   onSelect?: (stop: number) => void;
 
   constructor(canvas: HTMLCanvasElement, stops: Stop[], adult: Object3D, child: Object3D, lowPower: boolean) {
     this.canvas = canvas;
     this.stops = stops;
-    this.renderer = new WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : 1.75));
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.5 : 2));
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
-
+    this.renderer.toneMappingExposure = 1.1;
     this.scene.background = new Color('#041514');
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.75;
-    pmrem.dispose();
 
-    // свечение за фигурой и «пьедестал»
+    // мягкое свечение за фигурой и «пьедестал» голограммы
     const backdrop = new Mesh(
       new PlaneGeometry(6, 6),
-      new MeshBasicMaterial({ map: radialTexture('rgba(45,212,191,0.13)', 'rgba(45,212,191,0)'), transparent: true, depthWrite: false }),
+      new MeshBasicMaterial({ map: radialTexture('rgba(45,212,191,0.10)', 'rgba(45,212,191,0)'), transparent: true, depthWrite: false }),
     );
     backdrop.position.set(0, 0.1, -2.2);
     this.scene.add(backdrop);
     const pedestal = new Mesh(
       new CircleGeometry(0.62, 64),
-      new MeshBasicMaterial({ map: radialTexture('rgba(94,234,212,0.55)', 'rgba(94,234,212,0)'), transparent: true, depthWrite: false, blending: AdditiveBlending }),
+      new MeshBasicMaterial({ map: radialTexture('rgba(94,234,212,0.45)', 'rgba(94,234,212,0)'), transparent: true, depthWrite: false, blending: AdditiveBlending }),
     );
     pedestal.rotation.x = -Math.PI / 2;
     pedestal.position.y = BODY_Y + 0.002;
     this.scene.add(pedestal);
-    const pedRing = new Mesh(new TorusGeometry(0.5, 0.0025, 8, 128), new MeshBasicMaterial({ color: new Color('#5eead4').multiplyScalar(2) }));
-    pedRing.rotation.x = Math.PI / 2;
-    pedRing.position.y = BODY_Y + 0.004;
-    this.scene.add(pedRing);
-
-    // стекло
-    const glass = new MeshPhysicalMaterial({
-      color: '#d8fbf6',
-      transmission: 1,
-      thickness: 0.22,
-      roughness: 0.1,
-      ior: 1.32,
-      clearcoat: 1,
-      clearcoatRoughness: 0.12,
-      attenuationColor: new Color('#2dd4bf'),
-      attenuationDistance: 1.8,
-      specularIntensity: 1,
-      envMapIntensity: 1.25,
-      emissive: new Color('#0f766e'),
-      emissiveIntensity: 0.18,
-      iridescence: 0.35,
-      iridescenceIOR: 1.3,
-    });
-    this.glassify(adult, glass, '#5eead4');
-    this.organs = collectOrgans(adult);
-    this.organMeshes = this.organs.flatMap((o) => o.meshes);
-    this.adult.add(adult);
-
-    const childGlass = glass.clone();
-    childGlass.attenuationColor = new Color('#fbbf24');
-    childGlass.color = new Color('#fff7e6');
-    this.glassify(child, childGlass, '#fcd34d');
-    const childHeart = findMesh(child, 'heart');
-    if (childHeart) {
-      const m = organMaterial('#fb923c');
-      m.emissiveIntensity = 1.6;
-      childHeart.material = m;
+    for (const [r, k] of [[0.5, 2], [0.36, 1.2]] as const) {
+      const pedRing = new Mesh(new TorusGeometry(r, 0.0022, 8, 128), new MeshBasicMaterial({ color: new Color('#5eead4').multiplyScalar(k) }));
+      pedRing.rotation.x = Math.PI / 2;
+      pedRing.position.y = BODY_Y + 0.004;
+      this.scene.add(pedRing);
     }
-    this.child.add(child);
+    this.scene.add(this.dust(lowPower ? 900 : 1800));
+
+    const q = lowPower ? 0.5 : 1;
+    this.build(adult, 'adult', this.adult, q);
+    this.build(child, 'child', this.child, q);
     this.child.position.set(0.62, 0, 0.1);
     this.child.scale.setScalar(0.0001);
 
-    // сердцебиение и дыхание — morph targets из модели
-    const morph = (mesh: Mesh | undefined, kind: 'beat' | 'breath') => {
-      const index = mesh?.morphTargetDictionary?.[kind];
-      if (mesh && index !== undefined) this.morphs.push({ mesh, index, kind });
-    };
-    morph(findMesh(adult, 'heart'), 'beat');
-    morph(findMesh(adult, 'lungs'), 'breath');
-    morph(childHeart, 'beat');
-
-    this.ring = new Mesh(new TorusGeometry(1, 0.012, 8, 160), new MeshBasicMaterial({ color: new Color('#5eead4').multiplyScalar(2.2), transparent: true }));
+    this.ring = new Mesh(new TorusGeometry(1, 0.006, 8, 160), new MeshBasicMaterial({ color: new Color('#5eead4').multiplyScalar(2.4), transparent: true, blending: AdditiveBlending, depthWrite: false }));
     this.ring.rotation.x = Math.PI / 2;
     this.ring.position.z = 0.05;
     this.adult.add(this.ring);
@@ -197,7 +167,7 @@ export class BodyScene {
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.5, 0.45, 0.92);
+    this.bloom = new UnrealBloomPass(new Vector2(256, 256), 0.75, 0.35, 0.4);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
@@ -208,40 +178,73 @@ export class BodyScene {
     canvas.addEventListener('click', this.onClick);
   }
 
-  /** Стекло и светящийся контур на оболочку тела (узел body) */
-  private glassify(root: Object3D, material: MeshPhysicalMaterial, rimColor: string) {
-    const body = findMesh(root, 'body');
-    if (!body) throw new Error('В модели нет узла body');
-    material.side = FrontSide;
-    body.material = material;
-    // светящийся контур по краю силуэта (френель), как у голограммы
-    const rim = new Mesh(
-      body.geometry,
-      new ShaderMaterial({
-        uniforms: { uColor: { value: new Color(rimColor).multiplyScalar(1.6) } },
-        vertexShader: `
-          varying vec3 vN; varying vec3 vV;
-          void main() {
-            vec4 mv = modelViewMatrix * vec4(position, 1.0);
-            vN = normalize(normalMatrix * normal);
-            vV = normalize(-mv.xyz);
-            gl_Position = projectionMatrix * mv;
-          }`,
-        fragmentShader: `
-          uniform vec3 uColor; varying vec3 vN; varying vec3 vV;
-          void main() {
-            float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.0);
-            gl_FragColor = vec4(uColor * f, f);
-          }`,
-        transparent: true,
-        depthWrite: false,
-        blending: AdditiveBlending,
-      }),
-    );
-    rim.renderOrder = 2;
-    rim.raycast = () => {};
-    body.raycast = () => {};
-    body.add(rim);
+  /** Превращает модель в голограмму: точки + контур для тела и каждого органа */
+  private build(model: Object3D, kind: 'adult' | 'child', into: Group, quality: number) {
+    for (const part of extractParts(model, kind)) {
+      const count = Math.round(part.points * quality);
+      if (!part.organ) {
+        const pts = holoPoints(part.geometry, count, part.color, part.center, this.shared, 2.4);
+        const shell = holoShell(part.geometry, part.color, part.center, this.shared, 3.2, 0, { value: 0 });
+        into.add(shell.object, pts.object);
+        this.bodyFx.push({ points: pts.intensity, shell: shell.intensity });
+        continue;
+      }
+      const pts = holoPoints(part.geometry, count, part.color, part.center, this.shared, 3.2);
+      const shell = holoShell(part.geometry, part.color, part.center, this.shared, 2.2, 0.02, pts.pulse);
+      shell.object.userData.organ = part.organ;
+      into.add(shell.object, pts.object);
+      const visual: OrganVisual = {
+        organ: part.organ,
+        points: pts.intensity,
+        shell: shell.intensity,
+        pulse: pts.pulse,
+        kind: part.name === 'heart' ? 'beat' : part.name === 'lungs' ? 'breath' : undefined,
+      };
+      if (kind === 'adult') {
+        this.organs.push(visual);
+        this.pickMeshes.push(shell.object);
+      } else this.childHeart = visual;
+    }
+  }
+
+  /** Медленно парящая пыль вокруг фигуры — даёт глубину */
+  private dust(count: number) {
+    const pos = new Float32Array(count * 3);
+    const rand = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      pos.set([(Math.random() - 0.5) * 5, Math.random() * 3.2 - 1.2, (Math.random() - 0.5) * 4 - 0.6], i * 3);
+      rand[i] = Math.random();
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(pos, 3));
+    g.setAttribute('aRand', new BufferAttribute(rand, 1));
+    const m = new ShaderMaterial({
+      uniforms: { uTime: this.shared.uTime, uPixelRatio: this.shared.uPixelRatio },
+      vertexShader: `
+        uniform float uTime, uPixelRatio; attribute float aRand; varying float vA;
+        void main() {
+          vec3 p = position;
+          p.y += mod(uTime * (0.015 + aRand * 0.03) + aRand * 3.2, 3.2) - 1.6;
+          p.x += sin(uTime * 0.3 + aRand * 20.0) * 0.05;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          vA = 0.3 + 0.7 * pow(0.5 + 0.5 * sin(uTime * (0.6 + aRand) + aRand * 40.0), 3.0);
+          gl_PointSize = (2.0 + aRand * 3.0) * uPixelRatio / -mv.z;
+        }`,
+      fragmentShader: `
+        varying float vA;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          gl_FragColor = vec4(vec3(0.37, 0.92, 0.83) * 0.35 * vA * smoothstep(0.5, 0.0, d), 1.0);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      blending: AdditiveBlending,
+    });
+    const p = new Points(g, m);
+    p.frustumCulled = false;
+    return p;
   }
 
   setProgress(p: number) {
@@ -274,6 +277,7 @@ export class BodyScene {
     this.scene.traverse((o) => {
       const m = o as Mesh;
       m.geometry?.dispose();
+      (m.material as ShaderMaterial | undefined)?.dispose?.();
     });
     this.composer.dispose();
     this.renderer.dispose();
@@ -307,8 +311,8 @@ export class BodyScene {
   private pick(): number | null {
     if (this.pointerNdc.x > 2) return null;
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    // сначала точное попадание в орган сквозь стекло
-    const organ = this.raycaster.intersectObjects(this.organMeshes, false)[0];
+    // сначала точное попадание в орган
+    const organ = this.raycaster.intersectObjects(this.pickMeshes, false)[0];
     if (organ) return ORGAN_STOP[organ.object.userData.organ as OrganId];
     const hits = this.raycaster.intersectObjects(this.hitProxies, false);
     if (!hits.length) return null;
@@ -324,6 +328,7 @@ export class BodyScene {
     this.renderer.setSize(w, h, false);
     this.composer.setSize(w, h);
     this.bloom.resolution.set(w / 2, h / 2);
+    this.shared.uPixelRatio.value = this.renderer.getPixelRatio() * (h / 900);
     this.camera.aspect = w / h;
     this.wide = w / h > 1.05;
     // фигура справа от текста на широком экране и сверху на телефоне
@@ -338,6 +343,12 @@ export class BodyScene {
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
     this.smooth += (this.progress - this.smooth) * (1 - Math.exp(-dt * 4.5));
+    if (this.assembleStart < 0) this.assembleStart = t;
+    const assemble = Math.min((t - this.assembleStart) / 2.8, 1);
+    this.shared.uTime.value = t;
+    this.shared.uAssemble.value = assemble;
+    // луч сканера проходит от ступней до макушки и уходит на паузу
+    this.shared.uScanY.value = ((t * 0.42) % 2.6) - 0.3;
 
     const n = this.stops.length;
     const f = Math.min(Math.max(this.smooth, 0), 1) * (n - 1);
@@ -359,25 +370,30 @@ export class BodyScene {
     this.camera.position.set(tx + Math.sin(az) * Math.cos(el) * dist, ty + Math.sin(el) * dist, tz + Math.cos(az) * Math.cos(el) * dist);
     this.camera.lookAt(new Vector3(tx, ty, tz));
 
-    // свечение органов
-    for (const o of this.organs) {
-      const hover = this.hovered !== null && this.stopGlow(this.hovered, o.id) > 0.5 ? 0.45 : 0;
-      const g = lerp(A.glow[o.id] ?? 0, B.glow[o.id] ?? 0, m);
-      // орган в фокусе светится, остальные уходят в тень, чтобы не перебивать его
-      const focus = Math.min(1, g * 1.6 + hover);
-      const intensity = 0.05 + g * (this.wide ? 0.8 : 0.65) + hover * 0.5;
-      const dim = 0.3 + focus * 0.7;
-      for (const mat of o.materials) {
-        mat.emissiveIntensity = intensity;
-        mat.color.copy(mat.userData.base).multiplyScalar(dim);
-      }
-    }
-    // удар сердца ~72 в минуту: короткий толчок и мягкий спад; вдох ~15 в минуту
+    // орган в фокусе разгорается, остальные притухают; тело тоже уходит в тень при приближении
+    let focusAny = 0;
     const beat = Math.pow(Math.max(0, Math.sin(t * 7.5)), 10);
     const breath = 0.5 - Math.cos(t * 1.6) * 0.5;
-    for (const m of this.morphs) m.mesh.morphTargetInfluences![m.index] = m.kind === 'beat' ? beat : breath;
+    for (const o of this.organs) {
+      const hover = this.hovered !== null && ORGAN_STOP[o.organ] === this.hovered ? 0.6 : 0;
+      const g = lerp(A.glow[o.organ] ?? 0, B.glow[o.organ] ?? 0, m);
+      focusAny = Math.max(focusAny, g);
+      o.points.value = 0.3 + g * 2.4 + hover;
+      o.shell.value = 0.18 + g * 1.4 + hover * 0.8;
+      o.pulse.value = o.kind === 'beat' ? beat * 0.07 : o.kind === 'breath' ? breath * 0.035 : 0;
+    }
+    const bodyDim = focusAny > 0.5 ? lerp(1, 0.45, (focusAny - 0.5) / 0.5) : 1;
+    for (const b of this.bodyFx) {
+      b.points.value = 0.6 * bodyDim;
+      b.shell.value = 0.55 * bodyDim;
+    }
+    if (this.childHeart) {
+      this.childHeart.points.value = 2.2;
+      this.childHeart.shell.value = 1.6;
+      this.childHeart.pulse.value = Math.pow(Math.max(0, Math.sin(t * 9 + 1)), 10) * 0.09;
+    }
 
-    // кольцо-сканер
+    // кольцо-сканер вокруг органа в фокусе
     const ra = A.ring;
     const rb = B.ring;
     const ringOpacity = lerp(ra ? 1 : 0, rb ? 1 : 0, m);
@@ -397,9 +413,4 @@ export class BodyScene {
 
     this.composer.render();
   }
-
-  private stopGlow(stop: number, id: OrganId) {
-    return this.stops[stop]?.glow[id] ?? 0;
-  }
 }
-
