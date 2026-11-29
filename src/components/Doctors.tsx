@@ -1,12 +1,22 @@
-import { useMemo } from 'react';
-import { motion } from 'motion/react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { doctors, experience, formatPrice, type Doctor } from '@/data/clinic';
 import { nearestFree, nearestLabel } from '@/lib/schedule';
 import { initials } from '@/components/BookingDialog';
+import { scrollToY } from '@/lib/smoothScroll';
 import { cn } from '@/lib/utils';
 
-const SPRING = { type: 'spring', stiffness: 260, damping: 32, mass: 0.9 } as const;
+gsap.registerPlugin(ScrollTrigger);
 
+const SPRING = { type: 'spring', stiffness: 260, damping: 32, mass: 0.9 } as const;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * Врачи — лента. На широком экране раздел встаёт под шапкой, и прокрутка вниз
+ * везёт карточки вбок; на телефоне лента листается пальцем; при «уменьшить движение» — сетка.
+ */
 export function Doctors({
   booked,
   openId,
@@ -18,21 +28,103 @@ export function Doctors({
   onOpen: (id: string) => void;
 }) {
   const now = useMemo(() => new Date(), []);
+  const reduced = useReducedMotion();
+  const pinRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLUListElement>(null);
+  const barRef = useRef<HTMLSpanElement>(null);
+  const countRef = useRef<HTMLSpanElement>(null);
+  const stRef = useRef<ScrollTrigger | null>(null);
+
+  useLayoutEffect(() => {
+    if (reduced) return;
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 1024px)', () => {
+      const track = trackRef.current!;
+      const dist = () => Math.max(track.offsetWidth - document.documentElement.clientWidth, 0);
+      const skew = gsap.quickTo(track, 'skewX', { duration: 0.6, ease: 'power3.out' });
+      const tween = gsap.to(track, {
+        x: () => -dist(),
+        ease: 'none',
+        scrollTrigger: {
+          trigger: pinRef.current,
+          start: 'top 72px',
+          end: () => `+=${dist()}`,
+          pin: true,
+          scrub: true,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => {
+            if (barRef.current) barRef.current.style.transform = `scaleX(${self.progress})`;
+            if (countRef.current) countRef.current.textContent = pad2(Math.round(self.progress * (doctors.length - 1)) + 1);
+            // лента чуть наклоняется на скорости и выпрямляется, когда прокрутка стихает
+            skew(gsap.utils.clamp(-6, 6, self.getVelocity() / -400));
+          },
+        },
+      });
+      stRef.current = tween.scrollTrigger ?? null;
+      const settle = () => skew(0);
+      ScrollTrigger.addEventListener('scrollEnd', settle);
+      return () => {
+        ScrollTrigger.removeEventListener('scrollEnd', settle);
+        stRef.current = null;
+      };
+    });
+    document.fonts?.ready.then(() => ScrollTrigger.refresh());
+    return () => mm.revert();
+  }, [reduced]);
+
+  // Клавиатура: карточка, получившая фокус, должна оказаться на экране
+  const onFocusCard = (e: React.FocusEvent<HTMLLIElement>) => {
+    const st = stRef.current;
+    const track = trackRef.current;
+    if (!st || !track) return;
+    const first = track.firstElementChild as HTMLElement;
+    const travel = st.end - st.start;
+    const shift = e.currentTarget.offsetLeft - first.offsetLeft;
+    const p = Math.min(Math.max(shift / Math.max(travel, 1), 0), 1);
+    const y = st.start + p * travel;
+    if (Math.abs(window.scrollY - y) > 4) scrollToY(y);
+  };
+
   return (
-    <section aria-labelledby="vrachi" className="py-16 sm:py-20">
-      <div className="container-page">
-        <div className="mb-8 max-w-[40rem] sm:mb-10">
-          <h2 id="vrachi" className="text-[2rem] leading-tight font-bold tracking-[-0.015em] sm:text-[2.5rem]">
-            Врачи
-          </h2>
-          <p className="mt-3 text-lg text-muted">Нажмите на врача — откроется его расписание. Ближайшее время обновляется вместе с записью.</p>
+    <section aria-labelledby="vrachi" className={cn('overflow-x-clip py-16 sm:py-20', !reduced && 'lg:py-0')}>
+      <div ref={pinRef} className={cn(!reduced && 'lg:flex lg:h-[calc(100svh-4.5rem)] lg:flex-col lg:justify-center')}>
+        <div className="container-page mb-8 flex items-end justify-between gap-10 sm:mb-10">
+          <div className="max-w-[40rem]">
+            <h2 id="vrachi" className="text-[2rem] leading-tight font-bold tracking-[-0.015em] sm:text-[2.5rem]">
+              Врачи
+            </h2>
+            <p className="mt-3 text-lg text-muted">Нажмите на врача — откроется его расписание. Ближайшее время обновляется вместе с записью.</p>
+          </div>
+          {!reduced && (
+            <div aria-hidden className="hidden w-56 shrink-0 pb-2 lg:block">
+              <p className="font-display text-sm font-semibold tracking-wide text-muted tabular-nums">
+                <span ref={countRef} className="text-ink">01</span> / {pad2(doctors.length)}
+              </p>
+              <span className="mt-2 block h-0.5 overflow-hidden rounded-full bg-line">
+                <span ref={barRef} className="block h-full origin-left scale-x-0 bg-primary" />
+              </span>
+            </div>
+          )}
         </div>
-        <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+        <ul
+          ref={trackRef}
+          className={cn(
+            reduced
+              ? 'container-page grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4'
+              : [
+                  // телефон и планшет: лента пальцем с «примагничиванием»
+                  'flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain scroll-px-5 px-5 pb-6 [scrollbar-width:none] sm:scroll-px-8 sm:px-8',
+                  // широкий экран: лента едет от прокрутки
+                  'lg:w-max lg:snap-none lg:gap-7 lg:overflow-visible lg:pb-4 lg:will-change-transform',
+                  'lg:pr-[max(2rem,calc((100vw-72rem)/2+2rem))] lg:pl-[max(2rem,calc((100vw-72rem)/2+2rem))]',
+                ],
+          )}
+        >
           {doctors.map((d) => (
-            <li key={d.id} className="relative">
+            <li key={d.id} onFocus={onFocusCard} className={cn('relative', !reduced && 'w-[min(19rem,82vw)] shrink-0 snap-start lg:w-[21rem]')}>
               {openId === d.id ? (
                 // место держим, пока карточка в окне записи
-                <div className="invisible">
+                <div className="invisible h-full">
                   <Card d={d} next={nearestFree(d, booked, now)} now={now} />
                 </div>
               ) : (

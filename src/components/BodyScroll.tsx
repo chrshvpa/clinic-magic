@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { AlertTriangle, LoaderCircle } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { doctors, getDirection, priceHint, type DirectionId } from '@/data/clinic';
 import { nearestFree, nearestLabel } from '@/lib/schedule';
 import { initials } from '@/components/BookingDialog';
@@ -73,14 +73,25 @@ const AREAS: Area[] = [
 const STOPS = [INTRO, ...AREAS.map((a) => a.stop)];
 const N = STOPS.length;
 
-async function loadModels() {
+// Размеры сжатых моделей — на случай, если сервер не сообщит длину ответа
+const MODEL_BYTES = { adult: 1_092_832, child: 368_368 };
+
+async function loadModels(onProgress: (p: number) => void) {
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
     import('three/examples/jsm/loaders/GLTFLoader.js'),
     import('three/examples/jsm/libs/meshopt_decoder.module.js'),
   ]);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const base = import.meta.env.BASE_URL;
-  const [adult, child] = await Promise.all([loader.loadAsync(`${base}models/adult.glb`), loader.loadAsync(`${base}models/child.glb`)]);
+  const loaded = { adult: 0, child: 0 };
+  const total = { ...MODEL_BYTES };
+  const load = (k: 'adult' | 'child') =>
+    loader.loadAsync(`${base}models/${k}.glb`, (e) => {
+      loaded[k] = e.loaded;
+      if (e.total) total[k] = e.total;
+      onProgress(Math.min((loaded.adult + loaded.child) / (total.adult + total.child), 1));
+    });
+  const [adult, child] = await Promise.all([load('adult'), load('child')]);
   return { adult: adult.scene, child: child.scene };
 }
 
@@ -93,7 +104,8 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
   /** пересчитать перелёт листа → фигуры (после загрузки сцены и изменения размеров) */
   const syncBridgeRef = useRef(() => {});
   const [stop, setStop] = useState(0);
-  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  const [state, setState] = useState<'idle' | 'loading' | 'building' | 'ready' | 'failed'>('idle');
+  const [loadPct, setLoadPct] = useState(0);
   const [hover, setHover] = useState<{ stop: number; x: number; y: number } | null>(null);
   const now = useMemo(() => new Date(), []);
 
@@ -204,7 +216,11 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
           setState('loading');
           try {
             const low = window.innerWidth < 768 || (navigator.hardwareConcurrency ?? 8) <= 4;
-            const [{ BodyScene }, { adult, child }] = await Promise.all([import('./body/BodyScene'), loadModels()]);
+            const [{ BodyScene }, { adult, child }] = await Promise.all([import('./body/BodyScene'), loadModels(setLoadPct)]);
+            if (disposed || !canvasRef.current) return;
+            // сборка облаков точек занимает мгновение — сначала показать «собираем»
+            setState('building');
+            await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 30)));
             if (disposed || !canvasRef.current) return;
             const scene = new BodyScene(canvasRef.current, STOPS, adult, child, low);
             scene.setProgress(progressRef.current);
@@ -250,11 +266,7 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
         {/* затемнение под текстом, чтобы его не перебивало стекло */}
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 hidden w-[58%] bg-[linear-gradient(90deg,#041514_0%,rgba(4,21,20,0.85)_55%,transparent_100%)] md:block" />
 
-        {state === 'loading' && (
-          <p className="absolute top-1/2 right-[18%] flex items-center gap-2 text-white/60 max-md:top-1/4 max-md:right-1/2 max-md:translate-x-1/2">
-            <LoaderCircle size={18} className="animate-spin" aria-hidden /> Загружаем модель…
-          </p>
-        )}
+        {(state === 'loading' || state === 'building') && <ScanLoader pct={state === 'building' ? 1 : loadPct} building={state === 'building'} />}
 
         {hover && hover.stop !== stop && (
           <span
@@ -389,6 +401,45 @@ function AreaDetails({
         })}
       </ul>
       <p className={cn('mt-3 text-xs text-white/45', compact && 'hidden')}>Это подсказка, а не диагноз. Сомневаетесь — начните с терапевта.</p>
+    </div>
+  );
+}
+
+/** Экран загрузки в стиле голограммы: кольцо-сканер с процентами на месте будущей фигуры */
+function ScanLoader({ pct, building }: { pct: number; building: boolean }) {
+  const r = 52;
+  const c = 2 * Math.PI * r;
+  return (
+    <div
+      role="status"
+      className="pointer-events-none absolute top-1/2 right-[18%] flex translate-x-1/2 -translate-y-1/2 flex-col items-center text-[#99f6e4] max-md:top-[30%] max-md:right-1/2"
+    >
+      <div className="relative size-36">
+        <svg viewBox="0 0 140 140" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+          <circle cx="70" cy="70" r={r} fill="none" stroke="currentColor" strokeOpacity="0.15" strokeWidth="2" />
+          <circle
+            cx="70"
+            cy="70"
+            r={r}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={c * (1 - pct)}
+            className="transition-[stroke-dashoffset] duration-300 ease-out [filter:drop-shadow(0_0_6px_#2dd4bf)]"
+          />
+        </svg>
+        {/* внешнее пунктирное кольцо медленно вращается */}
+        <svg viewBox="0 0 140 140" className="absolute inset-0 size-full animate-[spin_9s_linear_infinite]" aria-hidden>
+          <circle cx="70" cy="70" r="66" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1" strokeDasharray="2 7" />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center font-display text-3xl font-semibold tabular-nums text-white [text-shadow:0_0_18px_rgba(45,212,191,0.8)]">
+          {Math.round(pct * 100)}
+          <span className="ml-0.5 text-base text-[#99f6e4]">%</span>
+        </span>
+      </div>
+      <p className="mt-4 text-xs font-semibold tracking-[0.25em] text-[#99f6e4]/80 uppercase">{building ? 'Собираем голограмму' : 'Сканируем модель'}</p>
     </div>
   );
 }
