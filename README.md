@@ -1,32 +1,30 @@
-# React + TypeScript + Vite
+# Семейная клиника «Ольха» — демо-лендинг
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Вымышленная клиника: врачи, адрес, лицензия и цены придуманы. Заявки никуда не отправляются.
 
-Currently, two official plugins are available:
+**Стек:** React 19, Vite, Tailwind CSS v4, motion, lucide-react.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Что на странице
 
-## React Compiler
+- Запись в первом экране: врач → день → время → имя и телефон → подтверждение
+- Направления, врачи с ближайшим свободным временем, первый приём, цены с фильтром, вопросы, контакты
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Откуда дизайн
 
-## Expanding the Oxlint configuration
+- Дизайн-система — навык **ui-ux-pro-max** (Trust & Authority, medical teal). Заголовки — Onest вместо Figtree (нет кириллицы).
+- `src/components/ui/booking-slot-calendar.tsx` и `src/components/ui/accordion.tsx` — компоненты **21st.dev**, адаптированы под русский язык, неделю с понедельника и цели нажатия 44px.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Запуск
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # сборка в dist/
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Что править под реальную клинику
+
+- `src/data/clinic.ts` — название, адрес, врачи, цены
+- `src/lib/schedule.ts` — расписание (сейчас генерируется; для клиники — запрос в МИС)
+- `src/index.css` — цвета в `@theme`
+- `src/components/BookingWidget.tsx` — отправка заявки (сейчас имитация)
