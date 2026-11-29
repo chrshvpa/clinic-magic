@@ -44,13 +44,13 @@ const POINTS_VERT = /* glsl */ `
   void main() {
     vec3 p = uCenter + (position - uCenter) * (1.0 + uPulse);
     // сборка: каждая точка прилетает со своей задержкой
-    float k = clamp(uAssemble * 1.7 - aRand * 0.7, 0.0, 1.0);
+    float k = clamp(uAssemble * 1.5 - aRand * 0.5, 0.0, 1.0);
     k = k * k * (3.0 - 2.0 * k);
     p = mix(aStart, p, k);
     p += 0.0012 * vec3(sin(uTime * 1.3 + aRand * 50.0), cos(uTime * 1.1 + aRand * 70.0), sin(uTime * 0.9 + aRand * 30.0));
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    vTw = (0.45 + 0.55 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aRand * 2.8) + aRand * 60.0), 2.0)) * (0.35 + 0.65 * k);
+    vTw = (0.45 + 0.55 * pow(0.5 + 0.5 * sin(uTime * (1.2 + aRand * 2.8) + aRand * 60.0), 2.0)) * k;
     vScan = exp(-pow((position.y - uScanY) / 0.012, 2.0));
     gl_PointSize = uSize * uPixelRatio * (0.55 + aRand * 0.9) * (1.0 + vScan * 0.5) / -mv.z;
   }
@@ -123,8 +123,9 @@ export function holoPoints(geometry: BufferGeometry, count: number, color: strin
     pos.set([v.x, v.y, v.z], i * 3);
     // откуда точка прилетает при сборке: разлёт вокруг фигуры
     dir.set(Math.random() - 0.5, (Math.random() - 0.5) * 0.6, Math.random() - 0.5).normalize();
-    const r = 0.4 + Math.random() * 1.4;
-    start.set([v.x + dir.x * r, v.y + dir.y * r + 0.3, v.z + dir.z * r], i * 3);
+    // проявляется почти на месте: сюда прилетают точки листа с первого экрана
+    const r = 0.03 + Math.random() * 0.09;
+    start.set([v.x + dir.x * r, v.y + dir.y * r, v.z + dir.z * r], i * 3);
     rand[i] = Math.random();
   }
   const g = new BufferGeometry();

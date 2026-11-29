@@ -8,7 +8,9 @@ import { doctors, getDirection, priceHint, type DirectionId } from '@/data/clini
 import { nearestFree, nearestLabel } from '@/lib/schedule';
 import { initials } from '@/components/BookingDialog';
 import { cn } from '@/lib/utils';
+import { scrollToY } from '@/lib/smoothScroll';
 import type { BodyScene, Stop } from './body/BodyScene';
+import type { LeafBridge } from './body/LeafBridge';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -87,6 +89,9 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<BodyScene | null>(null);
   const progressRef = useRef(0);
+  const bridgeCanvasRef = useRef<HTMLCanvasElement>(null);
+  /** пересчитать перелёт листа → фигуры (после загрузки сцены и изменения размеров) */
+  const syncBridgeRef = useRef(() => {});
   const [stop, setStop] = useState(0);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'failed'>('idle');
   const [hover, setHover] = useState<{ stop: number; x: number; y: number } | null>(null);
@@ -114,10 +119,77 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
     const section = sectionRef.current!;
     const top = section.getBoundingClientRect().top + window.scrollY - 72;
     const span = section.offsetHeight - (window.innerHeight - 72);
-    window.scrollTo({ top: top + (span * i) / (N - 1) + 2, behavior: 'smooth' });
+    scrollToY(top + (span * i) / (N - 1) + 2);
   };
   const jumpRef = useRef(jumpTo);
   jumpRef.current = jumpTo;
+
+  // Лист из точек на первом экране и его перелёт в фигуру при прокрутке
+  useEffect(() => {
+    const section = sectionRef.current!;
+    const count = window.innerWidth < 768 ? 2600 : 6500;
+    let bridge: LeafBridge | null = null;
+    let disposed = false;
+    const layoutLeaf = () => {
+      if (!bridge) return;
+      const card = document.getElementById('zapis');
+      const h1 = document.querySelector('#top h1');
+      const sy = window.scrollY;
+      if (window.innerWidth >= 1024 && card) {
+        // крупный лист за карточкой записи: выглядывает между колонками, сверху и снизу
+        const r = card.getBoundingClientRect();
+        bridge.setLeaf({ cx: r.left - r.width * 0.04, cy: r.top + sy + r.height * 0.5, size: r.height * 1.2, rot: 0.32, alpha: 0.6 });
+      } else if (h1) {
+        const r = h1.getBoundingClientRect();
+        bridge.setLeaf({ cx: window.innerWidth * 0.8, cy: r.top + sy + r.height * 0.45, size: Math.min(340, window.innerWidth * 0.85), rot: 0.4, alpha: 0.32 });
+      }
+    };
+    const layoutBody = () => {
+      const canvas = canvasRef.current;
+      if (!bridge || !canvas) return;
+      const scene = sceneRef.current;
+      if (scene) {
+        const { xy, rgb } = scene.projectIntro(count);
+        bridge.setBody(xy, rgb);
+      } else bridge.setBodyFallback(canvas.clientWidth, canvas.clientHeight, canvas.clientWidth / canvas.clientHeight > 1.05);
+    };
+    const sync = () => {
+      const docTop = section.getBoundingClientRect().top + window.scrollY;
+      // 0 — страница в самом верху, 1 — раздел с телом встал на место
+      const t = Math.min(Math.max(window.scrollY / Math.max(docTop - 72, 1), 0), 1);
+      const a = Math.min(Math.max((t - 0.8) / 0.2, 0), 1);
+      sceneRef.current?.setAssemble(a * a * (3 - 2 * a));
+      bridge?.update(window.scrollY, canvasRef.current!.getBoundingClientRect().top, t);
+    };
+    const relayout = () => {
+      layoutLeaf();
+      layoutBody();
+      sync();
+    };
+    syncBridgeRef.current = () => {
+      layoutBody();
+      sync();
+    };
+    const onResize = () => requestAnimationFrame(relayout);
+    import('./body/LeafBridge').then(({ LeafBridge }) => {
+      if (disposed || !bridgeCanvasRef.current) return;
+      bridge = new LeafBridge(bridgeCanvasRef.current, count);
+      relayout();
+    });
+    // карточка записи въезжает с анимацией — перемерить, когда она встанет
+    const late = setTimeout(relayout, 1400);
+    document.fonts?.ready.then(onResize);
+    window.addEventListener('scroll', sync, { passive: true });
+    window.addEventListener('resize', onResize);
+    return () => {
+      disposed = true;
+      clearTimeout(late);
+      window.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', onResize);
+      bridge?.dispose();
+      syncBridgeRef.current = () => {};
+    };
+  }, []);
 
   useEffect(() => {
     const section = sectionRef.current!;
@@ -138,7 +210,9 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
             scene.setProgress(progressRef.current);
             scene.onHover = (s, x, y) => setHover(s === null ? null : { stop: s, x, y });
             scene.onSelect = (s) => jumpRef.current(s);
+            scene.onLayout = () => requestAnimationFrame(() => syncBridgeRef.current());
             sceneRef.current = scene;
+            syncBridgeRef.current();
             setState('ready');
           } catch {
             setState('failed');
@@ -148,7 +222,7 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
         if (visible) sceneRef.current?.play();
         else sceneRef.current?.pause();
       },
-      { rootMargin: '700px 0px' },
+      { rootMargin: '1200px 0px' },
     );
     io.observe(section);
     return () => {
@@ -169,6 +243,8 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
       className="relative bg-[#041514] text-white"
       style={{ height: `calc(${N * 75}vh + 100vh)` }}
     >
+      {/* слой над страницей: лист из точек на первом экране, летящий в фигуру */}
+      <canvas ref={bridgeCanvasRef} aria-hidden className="pointer-events-none fixed inset-0 z-[2] size-full" />
       <div className="sticky top-[4.5rem] h-[calc(100svh-4.5rem)] overflow-hidden">
         <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
         {/* затемнение под текстом, чтобы его не перебивало стекло */}

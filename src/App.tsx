@@ -20,6 +20,7 @@ import {
 } from '@/data/clinic';
 import { nearestFree, nearestLabel } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
+import { scrollToEl } from '@/lib/smoothScroll';
 
 export default function App() {
   const [doctorId, setDoctorId] = useState(doctors[0].id);
@@ -32,7 +33,7 @@ export default function App() {
   const goToBooking = useCallback((id?: string) => {
     if (id) setDoctorId(id);
     const widget = document.getElementById('zapis');
-    widget?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    if (widget) scrollToEl(widget);
     // Фокус на выбор врача — чтобы с клавиатуры не начинать с начала страницы
     widget?.querySelector<HTMLSelectElement>('select')?.focus({ preventScroll: true });
   }, []);
@@ -89,7 +90,7 @@ function Hero(props: {
     return all.sort((a, b) => a.date.getTime() - b.date.getTime() || a.time.localeCompare(b.time, 'ru', { numeric: true }))[0];
   }, [props.booked]);
   return (
-    <section id="top">
+    <section id="top" className="relative z-[3]">
       <div className="container-page grid items-start gap-x-14 gap-y-10 py-10 sm:py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,31rem)] lg:grid-rows-[auto_1fr] lg:py-20">
         <div className="lg:pt-6">
           <motion.p

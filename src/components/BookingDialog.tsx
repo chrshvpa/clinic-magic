@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 import { BookingWidget } from '@/components/BookingWidget';
 import { experience, formatPrice, getDoctor } from '@/data/clinic';
 import { nearestFree, nearestLabel } from '@/lib/schedule';
+import { lockScroll } from '@/lib/smoothScroll';
 
 export interface DialogState {
   doctorId: string;
@@ -45,6 +46,7 @@ export function BookingDialog({
     const html = document.documentElement;
     const prevOverflow = html.style.overflow;
     html.style.overflow = 'hidden';
+    lockScroll(true);
     const t = setTimeout(() => closeRef.current?.focus({ preventScroll: true }), 50);
 
     const onKey = (e: KeyboardEvent) => {
@@ -73,6 +75,7 @@ export function BookingDialog({
       clearTimeout(t);
       document.removeEventListener('keydown', onKey);
       html.style.overflow = prevOverflow;
+      lockScroll(false);
       opener?.focus({ preventScroll: true });
     };
   }, [onClose]);
@@ -99,6 +102,7 @@ export function BookingDialog({
         exit={morphId ? undefined : { opacity: 0, y: 30, scale: 0.97 }}
         transition={SPRING}
         style={{ borderRadius: 28 }}
+        data-lenis-prevent
         className="relative grid max-h-[94svh] w-full max-w-4xl overflow-y-auto overscroll-contain bg-surface shadow-[0_30px_80px_-20px_rgba(6,34,32,0.55)] max-sm:rounded-b-none md:grid-cols-[17rem_minmax(0,1fr)]"
       >
         <motion.aside

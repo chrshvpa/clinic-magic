@@ -97,11 +97,16 @@ export class BodyScene {
   private running = false;
   private last = performance.now();
   private start = performance.now();
-  private assembleStart = -1;
+  private assemble = 0;
+  private assembleTarget = 1;
+  /** точки взрослой голограммы в координатах модели — для перелёта с первого экрана */
+  private adultPoints: { pos: ArrayLike<number>; color: Color }[] = [];
   private wide = true;
   private hovered: number | null = null;
   onHover?: (stop: number | null, x: number, y: number) => void;
   onSelect?: (stop: number) => void;
+  /** размеры холста поменялись — экранные точки фигуры нужно пересчитать */
+  onLayout?: () => void;
 
   constructor(canvas: HTMLCanvasElement, stops: Stop[], adult: Object3D, child: Object3D, lowPower: boolean) {
     this.canvas = canvas;
@@ -186,6 +191,7 @@ export class BodyScene {
         const pts = holoPoints(part.geometry, count, part.color, part.center, this.shared, 2.4);
         const shell = holoShell(part.geometry, part.color, part.center, this.shared, 3.2, 0, { value: 0 });
         into.add(shell.object, pts.object);
+        if (kind === 'adult') this.adultPoints.push({ pos: pts.object.geometry.attributes.position.array, color: new Color(part.color) });
         this.bodyFx.push({ points: pts.intensity, shell: shell.intensity });
         continue;
       }
@@ -193,6 +199,7 @@ export class BodyScene {
       const shell = holoShell(part.geometry, part.color, part.center, this.shared, 2.2, 0.02, pts.pulse);
       shell.object.userData.organ = part.organ;
       into.add(shell.object, pts.object);
+      if (kind === 'adult') this.adultPoints.push({ pos: pts.object.geometry.attributes.position.array, color: new Color(part.color) });
       const visual: OrganVisual = {
         organ: part.organ,
         points: pts.intensity,
@@ -249,6 +256,43 @@ export class BodyScene {
 
   setProgress(p: number) {
     this.progress = p;
+  }
+
+  /** Насколько собрана фигура (0 — пусто, 1 — целиком); ведёт скролл от первого экрана */
+  setAssemble(v: number) {
+    this.assembleTarget = v;
+  }
+
+  /**
+   * Где на холсте окажутся случайные точки фигуры на первой остановке:
+   * xy — CSS-пиксели относительно холста, rgb — их цвета.
+   */
+  projectIntro(count: number) {
+    const s = this.stops[0];
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    const cam = this.camera.clone();
+    const dist = s.dist * (this.wide ? 1 : 1.35);
+    const ty = s.target[1] + BODY_Y;
+    cam.position.set(s.target[0] + Math.sin(s.az) * Math.cos(s.el) * dist, ty + Math.sin(s.el) * dist, s.target[2] + Math.cos(s.az) * Math.cos(s.el) * dist);
+    cam.lookAt(s.target[0], ty, s.target[2]);
+    cam.updateMatrixWorld();
+    const sizes = this.adultPoints.map((p) => p.pos.length / 3);
+    const total = sizes.reduce((a, b) => a + b, 0);
+    const xy = new Float32Array(count * 2);
+    const rgb = new Float32Array(count * 3);
+    const v = new Vector3();
+    for (let i = 0; i < count; i++) {
+      let r = Math.floor(Math.random() * total);
+      let k = 0;
+      while (r >= sizes[k]) r -= sizes[k++];
+      const { pos, color } = this.adultPoints[k];
+      v.set(pos[r * 3], pos[r * 3 + 1] + BODY_Y, pos[r * 3 + 2]).project(cam);
+      xy[i * 2] = ((v.x + 1) / 2) * w;
+      xy[i * 2 + 1] = ((1 - v.y) / 2) * h;
+      rgb.set([color.r, color.g, color.b], i * 3);
+    }
+    return { xy, rgb };
   }
 
   play() {
@@ -335,6 +379,7 @@ export class BodyScene {
     if (this.wide) this.camera.setViewOffset(w, h, -w * 0.2, 0, w, h);
     else this.camera.setViewOffset(w, h, 0, h * 0.16, w, h);
     this.camera.updateProjectionMatrix();
+    this.onLayout?.();
   };
 
   private frame() {
@@ -343,10 +388,9 @@ export class BodyScene {
     const dt = Math.min((now - this.last) / 1000, 0.1);
     this.last = now;
     this.smooth += (this.progress - this.smooth) * (1 - Math.exp(-dt * 4.5));
-    if (this.assembleStart < 0) this.assembleStart = t;
-    const assemble = Math.min((t - this.assembleStart) / 2.8, 1);
+    this.assemble += (this.assembleTarget - this.assemble) * (1 - Math.exp(-dt * 8));
     this.shared.uTime.value = t;
-    this.shared.uAssemble.value = assemble;
+    this.shared.uAssemble.value = this.assemble;
     // луч сканера проходит от ступней до макушки и уходит на паузу
     this.shared.uScanY.value = ((t * 0.42) % 2.6) - 0.3;
 
