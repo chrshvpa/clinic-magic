@@ -114,7 +114,7 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
     const ctx = gsap.context(() => {
       ScrollTrigger.create({
         trigger: section,
-        start: 'top 72px',
+        start: 'top top',
         end: 'bottom bottom',
         onUpdate: (self) => {
           progressRef.current = self.progress;
@@ -129,8 +129,8 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
 
   const jumpTo = (i: number) => {
     const section = sectionRef.current!;
-    const top = section.getBoundingClientRect().top + window.scrollY - 72;
-    const span = section.offsetHeight - (window.innerHeight - 72);
+    const top = section.getBoundingClientRect().top + window.scrollY;
+    const span = section.offsetHeight - window.innerHeight;
     scrollToY(top + (span * i) / (N - 1) + 2);
   };
   const jumpRef = useRef(jumpTo);
@@ -168,7 +168,7 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
     const sync = () => {
       const docTop = section.getBoundingClientRect().top + window.scrollY;
       // 0 — страница в самом верху, 1 — раздел с телом встал на место
-      const t = Math.min(Math.max(window.scrollY / Math.max(docTop - 72, 1), 0), 1);
+      const t = Math.min(Math.max(window.scrollY / Math.max(docTop, 1), 0), 1);
       const a = Math.min(Math.max((t - 0.8) / 0.2, 0), 1);
       sceneRef.current?.setAssemble(a * a * (3 - 2 * a));
       bridge?.update(window.scrollY, canvasRef.current!.getBoundingClientRect().top, t);
@@ -256,12 +256,13 @@ export function BodyScroll({ booked, onBook }: { booked: ReadonlySet<string>; on
       ref={sectionRef}
       id="napravleniya"
       aria-labelledby="bespokoit"
+      data-header="dark"
       className="relative bg-[#041514] text-white"
       style={{ height: `calc(${N * 75}vh + 100vh)` }}
     >
       {/* слой над страницей: лист из точек на первом экране, летящий в фигуру */}
       <canvas ref={bridgeCanvasRef} aria-hidden className="pointer-events-none fixed inset-0 z-[2] size-full" />
-      <div className="sticky top-[4.5rem] h-[calc(100svh-4.5rem)] overflow-hidden">
+      <div className="sticky top-0 h-svh overflow-hidden">
         <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
         {/* затемнение под текстом, чтобы его не перебивало стекло */}
         <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 hidden w-[58%] bg-[linear-gradient(90deg,#041514_0%,rgba(4,21,20,0.85)_55%,transparent_100%)] md:block" />

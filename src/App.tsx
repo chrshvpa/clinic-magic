@@ -44,8 +44,8 @@ export default function App() {
       <a href="#main" className="sr-only z-50 rounded-lg bg-surface px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Перейти к содержимому
       </a>
-      <div className="bg-ink text-center text-sm text-white/90">
-        <p className="container-page py-2">Демонстрационный сайт: клиника, врачи, адрес и цены вымышлены.</p>
+      <div className="bg-ink text-center text-[0.8125rem] text-white/80">
+        <p className="container-page py-1.5">Демонстрационный сайт: клиника, врачи, адрес и цены вымышлены.</p>
       </div>
       <Header onBook={() => goToBooking()} />
 
@@ -377,7 +377,7 @@ function Contacts() {
 
 function Footer() {
   return (
-    <footer className="bg-ink py-12 text-white/80">
+    <footer data-header="dark" className="bg-ink py-12 text-white/80">
       <div className="container-page grid gap-8 md:grid-cols-[1fr_auto]">
         <div>
           <Logo inverted />

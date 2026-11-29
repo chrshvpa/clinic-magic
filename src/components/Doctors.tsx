@@ -47,7 +47,7 @@ export function Doctors({
         ease: 'none',
         scrollTrigger: {
           trigger: pinRef.current,
-          start: 'top 72px',
+          start: 'top top',
           end: () => `+=${dist()}`,
           pin: true,
           scrub: true,
@@ -87,7 +87,7 @@ export function Doctors({
 
   return (
     <section aria-labelledby="vrachi" className={cn('overflow-x-clip py-16 sm:py-20', !reduced && 'lg:py-0')}>
-      <div ref={pinRef} className={cn(!reduced && 'lg:flex lg:h-[calc(100svh-4.5rem)] lg:flex-col lg:justify-center')}>
+      <div ref={pinRef} className={cn(!reduced && 'lg:flex lg:h-svh lg:flex-col lg:justify-center lg:pt-16')}>
         <div className="container-page mb-8 flex items-end justify-between gap-10 sm:mb-10">
           <div className="max-w-[40rem]">
             <h2 id="vrachi" className="text-[2rem] leading-tight font-bold tracking-[-0.015em] sm:text-[2.5rem]">
