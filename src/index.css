@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/*
+  Дизайн-система — из ui-ux-pro-max («Trust & Authority + Conversion», Minimalism, medical teal).
+  Отклонения от рекомендации:
+  - текст на кнопках белый, а бирюзовый затемнён до #0e7490 (контраст 5.4:1 вместо чёрного текста на #0891b2);
+  - зелёный не используется для кнопок: он обозначает только «свободно» в расписании;
+  - Figtree не поддерживает кириллицу, поэтому заголовки набраны Onest.
+*/
+@theme {
+  --color-page: #f3f8f7;
+  --color-surface: #ffffff;
+  --color-ink: #0f3b38;
+  --color-muted: #4a5e5c;
+  --color-line: #d5e5e2;
+  --color-edge: #738f8c; /* рамки полей: ≥ 3:1 к белому */
+  --color-primary: #0e7490;
+  --color-primary-strong: #155e75;
+  --color-primary-soft: #e3f3f6;
+  --color-free: #15803d;
+  --color-free-soft: #dcfce7;
+  --color-danger: #b91c1c;
+
+  --font-sans: "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Onest Variable", "Noto Sans", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5.5rem;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display text-ink;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  button,
+  [role="button"],
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--color-primary-soft);
+  }
+}
+
+@utility container-page {
+  @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+}
+
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-colors duration-200;
+}
+@utility btn-primary {
+  @apply btn bg-primary text-white hover:bg-primary-strong;
+}
+@utility btn-quiet {
+  @apply btn border border-edge bg-surface text-ink hover:border-primary hover:text-primary;
+}
+
+@utility field {
+  @apply block min-h-12 w-full rounded-xl border border-edge bg-surface px-4 text-base text-ink placeholder:text-muted/80;
+  &:focus {
+    @apply border-primary outline-none ring-3 ring-primary/20;
+  }
+  &[aria-invalid="true"] {
+    @apply border-2 border-danger;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
